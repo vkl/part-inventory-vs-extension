@@ -1,0 +1,168 @@
+{
+  "name": "part-inventory",
+  "displayName": "Part Inventory",
+  "description": "Keep local part inventory",
+  "publisher": "viacheslav-kladov",
+  "repository": {
+		"type": "git",
+		"url": "git@github.com:vkl/part-inventory-vs-extension.git"
+	},
+  "icon": "images/icon.png",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+			"activitybar": [
+				{
+					"id": "part-inventory",
+					"title": "Part Inventory",
+					"icon": "images/part-inventory.svg"
+				}
+			]
+		},
+    "commands": [
+      {
+        "command": "part-inventory.addCategory",
+        "title": "Part Inventory: Add Category",
+        "icon": "$(add)"
+      },
+      {
+        "command": "part-inventory.deleteCategory",
+        "title": "Part Inventory: Delete Category"
+      },
+      {
+        "command": "part-inventory.addPart",
+        "title": "Part Inventory: Add Part",
+        "icon": "$(add)"
+      },
+      {
+        "command": "part-inventory.openPart",
+        "title": "Part Inventory: Open Part Details"
+      },
+      {
+        "command": "part-inventory.searchParts",
+        "title": "Part Inventory: Search Parts",
+        "icon": "$(search)"
+      },
+      {
+        "command": "part-inventory.openDatasheet",
+        "title": "Part Inventory: Open Datasheet"
+      },
+      {
+        "command": "part-inventory.deletePart",
+        "title": "Part Inventory: Delete Part"
+      },
+      {
+        "command": "part-inventory.setPartQuantity",
+        "title": "Part Inventory: Change Part Quantity"
+      },
+      {
+        "command": "part-inventory.backupDatabase",
+        "title": "Part Inventory: Back Up Database"
+      },
+      {
+        "command": "part-inventory.restoreDatabase",
+        "title": "Part Inventory: Restore Database"
+      }
+    ],
+    "views": {
+      "part-inventory": [
+        {
+          "id": "partInventory.summary",
+          "name": "Inventory Summary",
+          "icon": "$(database)"
+        },
+        {
+          "id": "partInventory.categories",
+          "name": "Part Inventory: Categories",
+          "icon": "$(list-tree)"
+        },
+        {
+          "id": "partInventory.parts",
+          "name": "Part Inventory: Parts",
+          "icon": "$(list-tree)"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "part-inventory.searchParts",
+          "when": "view == partInventory.parts",
+          "group": "navigation"
+        },
+        {
+          "command": "part-inventory.addCategory",
+          "when": "view == partInventory.categories",
+          "group": "navigation"
+        },
+        {
+          "command": "part-inventory.addPart",
+          "when": "view == partInventory.parts",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "part-inventory.addCategory",
+          "when": "view == partInventory.categories && viewItem == category",
+          "group": "1_modification"
+        },
+        {
+          "command": "part-inventory.deleteCategory",
+          "when": "view == partInventory.categories && viewItem == category",
+          "group": "1_modification"
+        },
+        {
+          "command": "part-inventory.addPart",
+          "when": "view == partInventory.parts && viewItem == partCategory",
+          "group": "1_modification"
+        },
+        {
+          "command": "part-inventory.deletePart",
+          "when": "view == partInventory.parts && viewItem == part",
+          "group": "1_modification"
+        },
+        {
+          "command": "part-inventory.openDatasheet",
+          "when": "view == partInventory.parts && viewItem == part",
+          "group": "1_open"
+        },
+        {
+          "command": "part-inventory.setPartQuantity",
+          "when": "view == partInventory.parts && viewItem == part",
+          "group": "1_modification"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.146.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "typescript-eslint": "^8.61.1",
+    "eslint": "^10.5.0",
+    "typescript": "^6.0.3",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  }
+}
