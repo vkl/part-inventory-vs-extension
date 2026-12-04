@@ -14,6 +14,7 @@ suite('Extension Test Suite', () => {
 		const commands = await vscode.commands.getCommands(true);
 		assert.ok(commands.includes('part-inventory.addPart'));
 		assert.ok(commands.includes('part-inventory.openPart'));
+		assert.ok(commands.includes('part-inventory.openCategory'));
 		assert.ok(commands.includes('part-inventory.searchParts'));
 		assert.ok(commands.includes('part-inventory.openDatasheet'));
 		assert.ok(commands.includes('part-inventory.backupDatabase'));

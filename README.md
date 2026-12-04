@@ -14,7 +14,7 @@ A Visual Studio Code extension for managing an electronic component inventory in
 - Store each part's number, category, package, quantity, location, datasheet path, and notes.
 - Back up and restore the complete inventory as a versioned JSON file.
 
-Use the **Part Inventory: Categories** and **Part Inventory: Parts** views in Explorer. Drag categories or components onto a destination category in either tree view to move them. Select a part to open its details; use **Edit part** in the webview to update it. Use the **+** button in the Parts view to add a part. Right-click a category or part to see its actions, or run the commands from the Command Palette.
+Use the **Part Inventory: Categories** and **Part Inventory: Parts** views in Explorer. In the Parts view, select a category to see its components in a webview; select a component there to open its details, or use **Open** in the Datasheet column to open its datasheet. Use **Edit part** in the webview to update it. Drag categories or components onto a destination category in either tree view to move them. Use the **+** button in the Parts view to add a part. Right-click a category or part to see its actions, or run the commands from the Command Palette.
 
 Datasheet paths can be absolute file paths or relative to the first open workspace folder. PDF datasheets open with the `vscode-pdf` extension; install or enable it to view PDFs. Other files open in VS Code. The **Open Datasheet** part action reports when no path is set or the file cannot be found.
 

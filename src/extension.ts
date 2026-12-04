@@ -68,15 +68,17 @@ export function normalizeDatasheetPath(value: string): string {
 
 function renderPartWebview(
 	webview: vscode.Webview,
-	mode: 'details' | 'form',
+	mode: 'details' | 'form' | 'category',
 	part: Part | undefined,
 	categories: Array<{ category: Category; label: string }>,
 	categoryName: string,
 	selectedCategoryId: number | undefined,
 	nonce: string,
+	categoryParts: Part[],
 	error?: string,
 ): string {
 	const formMode = mode === 'form';
+	const categoryMode = mode === 'category';
 	const categoryId = part?.categoryId ?? selectedCategoryId;
 	const categoryOptions = categories.map(({ category, label }) => `
 		<option value="${category.id}" ${category.id === categoryId ? 'selected' : ''}>
@@ -97,6 +99,29 @@ function renderPartWebview(
 		</table>
 		<button id="edit-part" type="button">Edit part</button>
 	` : '<p>This part no longer exists.</p>';
+	const componentList = categoryParts.length > 0 ? `
+		<table>
+			<thead>
+				<tr><th>Part number</th><th>Quantity</th><th>Package</th><th>Location</th><th>Datasheet</th></tr>
+			</thead>
+			<tbody>
+				${categoryParts.map(categoryPart => `
+					<tr>
+						<td><button class="open-part" type="button" data-part-id="${categoryPart.id}">
+							${escapeHtml(categoryPart.partNumber)}
+						</button></td>
+						<td>${categoryPart.quantity}</td>
+						<td>${escapeHtml(categoryPart.packageName) || '(none)'}</td>
+						<td>${escapeHtml(categoryPart.location) || '(none)'}</td>
+						<td>${normalizeDatasheetPath(categoryPart.datasheetPath)
+							? `<button class="open-datasheet" type="button" data-part-id="${categoryPart.id}"
+								title="${escapeHtml(normalizeDatasheetPath(categoryPart.datasheetPath))}">Open</button>`
+							: '(none)'}</td>
+					</tr>
+				`).join('')}
+			</tbody>
+		</table>
+	` : '<p>No components in this category.</p>';
 	const form = formMode ? `
 		<form id="part-form">
 			<label>Part number
@@ -146,16 +171,27 @@ function renderPartWebview(
 			label { display: block; margin: .8rem 0; }
 			input, select, textarea { box-sizing: border-box; display: block; margin-top: .3rem; padding: .45rem; width: 100%; }
 			button { padding: .4rem .8rem; }
+			button.open-datasheet { color: var(--vscode-textLink-foreground); }
 			.actions { display: flex; gap: .5rem; }
 			.error { color: var(--vscode-errorForeground); }
 		</style>
 	</head>
 	<body>
-		<h1>${formMode ? (part ? 'Edit part' : 'Add part') : 'Part details'}</h1>
+		<h1>${categoryMode ? escapeHtml(categoryName) : formMode ? (part ? 'Edit part' : 'Add part') : 'Part details'}</h1>
 		<p id="error" class="error" role="alert">${escapeHtml(error ?? '')}</p>
-		${formMode ? form : details}
+		${categoryMode ? componentList : formMode ? form : details}
 		<script nonce="${nonce}">
 			const vscode = acquireVsCodeApi();
+			document.querySelectorAll('.open-part').forEach(button => {
+				button.addEventListener('click', () => {
+					vscode.postMessage({ type: 'openPart', partId: Number(button.dataset.partId) });
+				});
+			});
+			document.querySelectorAll('.open-datasheet').forEach(button => {
+				button.addEventListener('click', () => {
+					vscode.postMessage({ type: 'openDatasheet', partId: Number(button.dataset.partId) });
+				});
+			});
 			document.getElementById('edit-part')?.addEventListener('click', () => {
 				vscode.postMessage({ type: 'edit' });
 			});
@@ -242,11 +278,17 @@ class PartsTreeProvider implements vscode.TreeDataProvider<CategoryTreeItem | Pa
 	private categoryItem(category: Category): CategoryTreeItem {
 		const hasChildren = this.database.hasCategoryChildren(category.id)
 			|| this.database.getParts(category.id).length > 0;
-		return new CategoryTreeItem(
+		const item = new CategoryTreeItem(
 			category,
 			hasChildren ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
 			'partCategory',
 		);
+		item.command = {
+			command: 'part-inventory.openCategory',
+			title: 'Show Category Components',
+			arguments: [item],
+		};
+		return item;
 	}
 }
 
@@ -355,11 +397,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	const partsProvider = new PartsTreeProvider(database);
 	const summaryProvider = new InventorySummaryProvider(database);
 
-	const refreshViews = (): void => {
+	function refreshViews(): void {
 		categoriesProvider.refresh();
 		partsProvider.refresh();
 		summaryProvider.refresh();
-	};
+		if (partPanel && activePartMode === 'category') {
+			renderPartPanel();
+		}
+	}
 	const dragAndDropController = new InventoryDragAndDropController(database, refreshViews);
 	context.subscriptions.push(
 		vscode.window.createTreeView('partInventory.summary', { treeDataProvider: summaryProvider }),
@@ -377,29 +422,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	let partPanel: vscode.WebviewPanel | undefined;
 	let activePartId: number | undefined;
 	let activeCategoryId: number | undefined;
-	let activePartMode: 'details' | 'form' = 'details';
+	let activePartMode: 'details' | 'form' | 'category' = 'details';
 	const renderPartPanel = (error?: string): void => {
 		if (!partPanel) {
 			return;
 		}
 		const part = activePartId === undefined ? undefined : database.getPart(activePartId);
-		const category = part ? database.getCategory(part.categoryId) : undefined;
-		partPanel.title = part?.partNumber ?? (activePartId === undefined ? 'Add Part' : 'Part not found');
+		const categoryId = part?.categoryId ?? activeCategoryId;
+		const category = categoryId === undefined ? undefined : database.getCategory(categoryId);
+		const categoryName = category ? categoryPath(category) : 'Unknown category';
+		partPanel.title = activePartMode === 'category'
+			? category?.name ?? 'Category not found'
+			: part?.partNumber ?? (activePartId === undefined ? 'Add Part' : 'Part not found');
 		partPanel.webview.html = renderPartWebview(
 			partPanel.webview,
 			activePartMode,
 			part,
 			database.getAllCategories().map(item => ({ category: item, label: categoryPath(item) })),
-			category ? categoryPath(category) : 'Unknown category',
+			categoryName,
 			activeCategoryId,
 			randomBytes(16).toString('hex'),
+			activePartMode === 'category' && category ? database.getParts(category.id) : [],
 			error,
 		);
 	};
 
 	const showPartPanel = (
 		partId?: number,
-		mode: 'details' | 'form' = 'details',
+		mode: 'details' | 'form' | 'category' = 'details',
 		categoryId?: number,
 	): void => {
 		activePartId = partId;
@@ -426,6 +476,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 						return;
 					}
 					try {
+						if (message.type === 'openPart') {
+							if (typeof message.partId !== 'number' || !Number.isSafeInteger(message.partId)) {
+								throw new Error('The selected component is invalid.');
+							}
+							const selectedPart = database.getPart(message.partId);
+							if (!selectedPart) {
+								throw new Error('The selected part no longer exists.');
+							}
+							activePartId = selectedPart.id;
+							activeCategoryId = selectedPart.categoryId;
+							activePartMode = 'details';
+							renderPartPanel();
+							return;
+						}
+						if (message.type === 'openDatasheet') {
+							if (typeof message.partId !== 'number' || !Number.isSafeInteger(message.partId)) {
+								throw new Error('The selected component is invalid.');
+							}
+							const selectedPart = database.getPart(message.partId);
+							if (!selectedPart) {
+								throw new Error('The selected part no longer exists.');
+							}
+							await vscode.commands.executeCommand(
+								'part-inventory.openDatasheet',
+								new PartTreeItem(selectedPart),
+							);
+							return;
+						}
 						if (message.type === 'edit') {
 							if (activePartId === undefined || !database.getPart(activePartId)) {
 								throw new Error('The selected part no longer exists.');
@@ -570,6 +648,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		if (part) {
 			showPartPanel(part.id, 'details', part.categoryId);
 		}
+	});
+
+	registerCommand('part-inventory.openCategory', async (argument) => {
+		const category = categoryFromArgument(argument);
+		if (!category) {
+			throw new Error('The selected category is invalid.');
+		}
+		showPartPanel(undefined, 'category', category.id);
 	});
 
 	registerCommand('part-inventory.openDatasheet', async (argument) => {
